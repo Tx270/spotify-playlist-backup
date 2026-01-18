@@ -39,6 +39,38 @@ class SpotifyDB:
             self.conn = None
             self.cursor = None
 
+    def get_artists_to_enrich(self, limit: int | None = None) -> list[str]:
+        sql = """
+        SELECT artist_id
+        FROM artists
+        WHERE artist_followers IS NULL
+           OR artist_popularity IS NULL
+        """
+
+        if limit:
+            rows = self.cursor.execute(sql + " LIMIT ?", (limit,)).fetchall()
+        else:
+            rows = self.cursor.execute(sql).fetchall()
+
+        return [row[0] for row in rows]
+
+    def set_metadata(self, key: str, value: str) -> None:
+        self.cursor.execute(
+            """
+            INSERT OR REPLACE INTO metadata (key, value)
+            VALUES (?, ?)
+            """,
+            (key, value),
+        )
+
+    def get_metadata(self, key: str) -> str | None:
+        row = self.cursor.execute(
+            "SELECT value FROM metadata WHERE key = ?",
+            (key,),
+        ).fetchone()
+
+        return row[0] if row else None
+
     def save_tracks_batch(self, tracks: List[Dict[str, Any]]) -> None:
         albums = {}
         artists = {}
@@ -63,6 +95,7 @@ class SpotifyDB:
                     1 if track.get("explicit") else 0,
                     track.get("popularity"),
                     album["id"],
+                    track.get("added_at"),
                 )
             )
 
@@ -99,9 +132,10 @@ class SpotifyDB:
                 track_duration,
                 track_is_explicit,
                 track_popularity,
-                album_id
+                album_id,
+                added_at
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(track_id) DO UPDATE SET
                 track_name = excluded.track_name,
                 track_duration = excluded.track_duration,
@@ -119,6 +153,7 @@ class SpotifyDB:
             """,
             track_artist_rows,
         )
+
 
     def update_artist_details(self, artist_data: Dict[str, Any]) -> None:
         artist_id = artist_data["id"]
@@ -157,17 +192,3 @@ class SpotifyDB:
                 (artist_id, genre_name),
             )
 
-    def get_artists_to_enrich(self, limit: int | None = None) -> list[str]:
-        sql = """
-        SELECT artist_id
-        FROM artists
-        WHERE artist_followers IS NULL
-           OR artist_popularity IS NULL
-        """
-
-        if limit:
-            rows = self.cursor.execute(sql + " LIMIT ?", (limit,)).fetchall()
-        else:
-            rows = self.cursor.execute(sql).fetchall()
-
-        return [row[0] for row in rows]

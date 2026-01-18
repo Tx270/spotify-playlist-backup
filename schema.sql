@@ -4,6 +4,7 @@ CREATE TABLE "tracks" (
   "track_duration" INTEGER,
   "track_is_explicit" INTEGER,
   "track_popularity" INTEGER,
+  "added_at" TEXT,
   "album_id" TEXT,
   PRIMARY KEY("track_id"),
   FOREIGN KEY("album_id") REFERENCES "albums"("album_id")
@@ -48,3 +49,7 @@ CREATE TABLE "artist_genres" (
   FOREIGN KEY("genre_id") REFERENCES "genres"("genre_id")
 );
 
+CREATE TABLE IF NOT EXISTS metadata (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
